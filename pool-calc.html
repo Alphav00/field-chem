@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Field Chem — Pool Chemical Calculator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Bebas+Neue&display=swap');
+
+  :root {
+    --water: #0a9bcc;
+    --deep: #04364a;
+    --surface: #0d1f2d;
+    --panel: #112233;
+    --line: #1a3a4a;
+    --text: #c8dde8;
+    --dim: #5a7a8a;
+    --accent: #00e5ff;
+    --warn: #ff6b35;
+    --good: #00e096;
+    --bad: #ff4466;
+    --mono: 'DM Mono', monospace;
+    --display: 'Bebas Neue', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Water ripple background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: 
+      radial-gradient(ellipse 80% 40% at 50% 110%, rgba(10,155,204,0.12) 0%, transparent 70%),
+      radial-gradient(ellipse 60% 30% at 20% 80%, rgba(0,229,255,0.06) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 0 0 80px;
+  }
+
+  /* Header */
+  header {
+    padding: 24px 20px 16px;
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+    z-index: 10;
+  }
+
+  .brand {
+    font-family: var(--display);
+    font-size: 32px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .tagline {
+    color: var(--dim);
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  /* Section */
+  .section {
+    padding: 20px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+
+  /* Pool volume */
+  .pool-shape {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .shape-btn {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+
+  .shape-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,229,255,0.08);
+  }
+
+  .field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .field-row.three {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .field label {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+
+  .field input, .field select {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    padding: 10px 12px;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.15s;
+    -webkit-appearance: none;
+  }
+
+  .field input:focus, .field select:focus {
+    border-color: var(--accent);
+  }
+
+  .field input::placeholder {
+    color: var(--dim);
+  }
+
+  /* Volume display */
+  .volume-display {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 12px 16px;
+    margin-top: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .volume-label {
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+
+  .volume-value {
+    font-family: var(--display);
+    font-size: 28px;
+    color: var(--accent);
+    letter-spacing: 1px;
+  }
+
+  .volume-unit {
+    font-size: 11px;
+    color: var(--dim);
+    margin-left: 4px;
+  }
+
+  /* Water readings */
+  .readings-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .reading-field {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 10px 12px;
+    position: relative;
+  }
+
+  .reading-field label {
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--dim);
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .reading-field input {
+    background: none;
+    border: none;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 18px;
+    width: 100%;
+    outline: none;
+    padding: 0;
+  }
+
+  .reading-range {
+    font-size: 9px;
+    color: var(--dim);
+    margin-top: 2px;
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--dim);
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    transition: background 0.3s;
+  }
+
+  .status-dot.good { background: var(--good); box-shadow: 0 0 6px var(--good); }
+  .status-dot.warn { background: var(--warn); box-shadow: 0 0 6px var(--warn); }
+  .status-dot.bad { background: var(--bad); box-shadow: 0 0 6px var(--bad); }
+
+  /* Calculate button */
+  .calc-btn {
+    width: calc(100% - 40px);
+    margin: 20px;
+    padding: 16px;
+    background: var(--accent);
+    color: var(--deep);
+    font-family: var(--display);
+    font-size: 22px;
+    letter-spacing: 3px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .calc-btn:active {
+    transform: scale(0.98);
+    background: #00c4de;
+  }
+
+  /* Results */
+  .results {
+    display: none;
+    padding: 0 20px 20px;
+  }
+
+  .results.visible { display: block; }
+
+  .result-item {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--dim);
+    padding: 14px 16px;
+    margin-bottom: 8px;
+    transition: border-color 0.3s;
+  }
+
+  .result-item.add { border-left-color: var(--warn); }
+  .result-item.ok { border-left-color: var(--good); }
+  .result-item.reduce { border-left-color: var(--bad); }
+
+  .result-chem {
+    font-family: var(--display);
+    font-size: 20px;
+    letter-spacing: 1px;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+
+  .result-dose {
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--accent);
+    margin: 6px 0 4px;
+  }
+
+  .result-dose.ok-text { color: var(--good); font-size: 14px; }
+  .result-dose.warn-text { color: var(--bad); }
+
+  .result-note {
+    font-size: 11px;
+    color: var(--dim);
+    line-height: 1.5;
+  }
+
+  /* Warning banner */
+  .warning-banner {
+    background: rgba(255,107,53,0.1);
+    border: 1px solid rgba(255,107,53,0.3);
+    padding: 12px 16px;
+    margin: 0 20px 16px;
+    font-size: 11px;
+    color: var(--warn);
+    line-height: 1.5;
+    display: none;
+  }
+
+  .warning-banner.visible { display: block; }
+
+  /* Footer note */
+  .footer-note {
+    padding: 16px 20px;
+    font-size: 10px;
+    color: var(--dim);
+    line-height: 1.6;
+    border-top: 1px solid var(--line);
+  }
+
+  /* Ideal ranges table */
+  .ranges-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+
+  .ranges-table td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .ranges-table td:first-child { color: var(--dim); }
+  .ranges-table td:last-child { color: var(--accent); text-align: right; }
+
+  select option { background: var(--panel); }
+
+  .oval-note {
+    font-size: 10px;
+    color: var(--dim);
+    margin-top: 6px;
+    font-style: italic;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="brand">FIELD CHEM</div>
+    <div class="tagline">Pool Chemical Calculator · Field Edition</div>
+  </header>
+
+  <!-- POOL VOLUME -->
+  <div class="section">
+    <div class="section-label">Pool Volume</div>
+
+    <div class="pool-shape">
+      <button class="shape-btn active" onclick="setShape('rect')">Rectangular</button>
+      <button class="shape-btn" onclick="setShape('round')">Round</button>
+      <button class="shape-btn" onclick="setShape('oval')">Oval</button>
+      <button class="shape-btn" onclick="setShape('kidney')">Kidney / Freeform</button>
+    </div>
+
+    <div id="rect-fields">
+      <div class="field-row">
+        <div class="field">
+          <label>Length (ft)</label>
+          <input type="number" id="length" placeholder="20" oninput="calcVolume()">
+        </div>
+        <div class="field">
+          <label>Width (ft)</label>
+          <input type="number" id="width" placeholder="10" oninput="calcVolume()">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Shallow End (ft)</label>
+          <input type="number" id="depth-shallow" placeholder="3.5" oninput="calcVolume()">
+        </div>
+        <div class="field">
+          <label>Deep End (ft)</label>
+          <input type="number" id="depth-deep" placeholder="6" oninput="calcVolume()">
+        </div>
+      </div>
+    </div>
+
+    <div id="round-fields" style="display:none">
+      <div class="field-row">
+        <div class="field">
+          <label>Diameter (ft)</label>
+          <input type="number" id="diameter" placeholder="18" oninput="calcVolume()">
+        </div>
+        <div class="field">
+          <label>Depth (ft)</label>
+          <input type="number" id="round-depth" placeholder="4" oninput="calcVolume()">
+        </div>
+      </div>
+    </div>
+
+    <div id="oval-fields" style="display:none">
+      <div class="field-row">
+        <div class="field">
+          <label>Long Axis (ft)</label>
+          <input type="number" id="oval-long" placeholder="20" oninput="calcVolume()">
+        </div>
+        <div class="field">
+          <label>Short Axis (ft)</label>
+          <input type="number" id="oval-short" placeholder="12" oninput="calcVolume()">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Shallow (ft)</label>
+          <input type="number" id="oval-shallow" placeholder="3.5" oninput="calcVolume()">
+        </div>
+        <div class="field">
+          <label>Deep (ft)</label>
+          <input type="number" id="oval-deep" placeholder="6" oninput="calcVolume()">
+        </div>
+      </div>
+    </div>
+
+    <div id="kidney-fields" style="display:none">
+      <div class="field-row">
+        <div class="field">
+          <label>Surface Area (ft²)</label>
+          <input type="number" id="surface-area" placeholder="300" oninput="calcVolume()">
+        </div>
+        <div class="field">
+          <label>Avg Depth (ft)</label>
+          <input type="number" id="avg-depth" placeholder="4.5" oninput="calcVolume()">
+        </div>
+      </div>
+      <div class="oval-note">Measure surface area from liner specs or estimate L×W×0.85</div>
+    </div>
+
+    <div class="volume-display">
+      <div>
+        <div class="volume-label">Calculated Volume</div>
+      </div>
+      <div>
+        <span class="volume-value" id="volume-display">—</span>
+        <span class="volume-unit">gal</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- CURRENT READINGS -->
+  <div class="section">
+    <div class="section-label">Current Water Readings</div>
+    <div class="readings-grid">
+
+      <div class="reading-field">
+        <label>Free Chlorine (ppm)</label>
+        <input type="number" id="fc" placeholder="0.0" step="0.1" oninput="updateDot('fc',1,3)">
+        <div class="reading-range">Ideal: 1–3 ppm</div>
+        <div class="status-dot" id="dot-fc"></div>
+      </div>
+
+      <div class="reading-field">
+        <label>pH</label>
+        <input type="number" id="ph" placeholder="7.2" step="0.1" oninput="updateDot('ph',7.2,7.6)">
+        <div class="reading-range">Ideal: 7.2–7.6</div>
+        <div class="status-dot" id="dot-ph"></div>
+      </div>
+
+      <div class="reading-field">
+        <label>Alkalinity (ppm)</label>
+        <input type="number" id="alk" placeholder="0" oninput="updateDot('alk',80,120)">
+        <div class="reading-range">Ideal: 80–120 ppm</div>
+        <div class="status-dot" id="dot-alk"></div>
+      </div>
+
+      <div class="reading-field">
+        <label>Calcium (ppm)</label>
+        <input type="number" id="calc" placeholder="0" oninput="updateDot('calc',200,400)">
+        <div class="reading-range">Ideal: 200–400 ppm</div>
+        <div class="status-dot" id="dot-calc"></div>
+      </div>
+
+      <div class="reading-field">
+        <label>CYA / Stabilizer (ppm)</label>
+        <input type="number" id="cya" placeholder="0" oninput="updateDot('cya',30,50)">
+        <div class="reading-range">Ideal: 30–50 ppm</div>
+        <div class="status-dot" id="dot-cya"></div>
+      </div>
+
+      <div class="reading-field">
+        <label>Salt (ppm)</label>
+        <input type="number" id="salt" placeholder="0" oninput="updateDot('salt',0,200)">
+        <div class="reading-range">Non-salt: 0</div>
+        <div class="status-dot" id="dot-salt"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- POOL TYPE -->
+  <div class="section">
+    <div class="section-label">Conditions</div>
+    <div class="field-row">
+      <div class="field">
+        <label>Pool Type</label>
+        <select id="pool-type">
+          <option value="chlorine">Chlorine</option>
+          <option value="saltwater">Saltwater</option>
+          <option value="algae">Algae Present</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Bather Load</label>
+        <select id="bather-load">
+          <option value="low">Low (residential)</option>
+          <option value="medium">Medium</option>
+          <option value="high">High (party/commercial)</option>
+        </select>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Weather</label>
+        <select id="weather">
+          <option value="normal">Normal</option>
+          <option value="heavy-rain">After heavy rain</option>
+          <option value="heat">Heat wave / full sun</option>
+          <option value="opening">Pool opening / fresh fill</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Filter Type</label>
+        <select id="filter-type">
+          <option value="sand">Sand</option>
+          <option value="de">DE</option>
+          <option value="cartridge">Cartridge</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <button class="calc-btn" onclick="calculate()">CALCULATE DOSE</button>
+
+  <div class="warning-banner" id="warning-banner"></div>
+
+  <div class="results" id="results"></div>
+
+  <!-- IDEAL RANGES REFERENCE -->
+  <div class="section">
+    <div class="section-label">Field Reference</div>
+    <table class="ranges-table">
+      <tr><td>Free Chlorine</td><td>1–3 ppm (algae: shock to 10+)</td></tr>
+      <tr><td>pH</td><td>7.2–7.6</td></tr>
+      <tr><td>Total Alkalinity</td><td>80–120 ppm</td></tr>
+      <tr><td>Calcium Hardness</td><td>200–400 ppm</td></tr>
+      <tr><td>CYA / Stabilizer</td><td>30–50 ppm (SWG: 70–80)</td></tr>
+      <tr><td>Trichlor tabs</td><td>~90% active, raise CYA ~2–3 ppm/lb</td></tr>
+      <tr><td>Cal-Hypo (65%)</td><td>raises Ca ~7 ppm per lb/10k gal</td></tr>
+      <tr><td>Muriatic acid</td><td>lowers pH ~0.1 per 8oz/10k gal</td></tr>
+      <tr><td>Bicarb (pH up)</td><td>raises alk ~10 ppm per 1.5 lb/10k gal</td></tr>
+      <tr><td>Bicarb (pH up)</td><td>raises pH ~0.1 per 6oz/10k gal</td></tr>
+    </table>
+  </div>
+
+  <div class="footer-note">
+    Field Chem v1.0 · Doses are estimates. Verify with test kit after treatment. 
+    Add chemicals with pump running. Never mix chemicals. Retest in 4–6 hours.
+  </div>
+</div>
+
+<script>
+let currentShape = 'rect';
+let poolVolume = 0;
+
+function setShape(shape) {
+  currentShape = shape;
+  document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  ['rect','round','oval','kidney'].forEach(s => {
+    document.getElementById(s+'-fields').style.display = s === shape ? 'block' : 'none';
+  });
+  calcVolume();
+}
+
+function calcVolume() {
+  const FACTOR = 7.48; // ft³ to gallons
+  let vol = 0;
+
+  if (currentShape === 'rect') {
+    const l = parseFloat(document.getElementById('length').value) || 0;
+    const w = parseFloat(document.getElementById('width').value) || 0;
+    const ds = parseFloat(document.getElementById('depth-shallow').value) || 0;
+    const dd = parseFloat(document.getElementById('depth-deep').value) || 0;
+    const avgDepth = (ds + dd) / 2;
+    vol = l * w * avgDepth * FACTOR;
+  } else if (currentShape === 'round') {
+    const d = parseFloat(document.getElementById('diameter').value) || 0;
+    const depth = parseFloat(document.getElementById('round-depth').value) || 0;
+    vol = Math.PI * Math.pow(d/2, 2) * depth * FACTOR;
+  } else if (currentShape === 'oval') {
+    const lo = parseFloat(document.getElementById('oval-long').value) || 0;
+    const sh = parseFloat(document.getElementById('oval-short').value) || 0;
+    const ds = parseFloat(document.getElementById('oval-shallow').value) || 0;
+    const dd = parseFloat(document.getElementById('oval-deep').value) || 0;
+    const avgDepth = (ds + dd) / 2;
+    vol = Math.PI * (lo/2) * (sh/2) * avgDepth * FACTOR;
+  } else if (currentShape === 'kidney') {
+    const sa = parseFloat(document.getElementById('surface-area').value) || 0;
+    const ad = parseFloat(document.getElementById('avg-depth').value) || 0;
+    vol = sa * ad * FACTOR;
+  }
+
+  poolVolume = Math.round(vol);
+  document.getElementById('volume-display').textContent = 
+    poolVolume > 0 ? poolVolume.toLocaleString() : '—';
+}
+
+function updateDot(id, min, max) {
+  const val = parseFloat(document.getElementById(id).value);
+  const dot = document.getElementById('dot-' + id);
+  if (isNaN(val) || val === 0) { dot.className = 'status-dot'; return; }
+  if (val >= min && val <= max) dot.className = 'status-dot good';
+  else if (val < min * 0.7 || val > max * 1.4) dot.className = 'status-dot bad';
+  else dot.className = 'status-dot warn';
+}
+
+function calculate() {
+  if (poolVolume < 100) {
+    alert('Enter pool dimensions first.');
+    return;
+  }
+
+  const fc = parseFloat(document.getElementById('fc').value) || 0;
+  const ph = parseFloat(document.getElementById('ph').value) || 0;
+  const alk = parseFloat(document.getElementById('alk').value) || 0;
+  const calc = parseFloat(document.getElementById('calc').value) || 0;
+  const cya = parseFloat(document.getElementById('cya').value) || 0;
+  const poolType = document.getElementById('pool-type').value;
+  const weather = document.getElementById('weather').value;
+  const bather = document.getElementById('bather-load').value;
+  const filter = document.getElementById('filter-type').value;
+
+  const k = poolVolume / 10000; // scaling factor per 10k gallons
+  let results = [];
+  let warnings = [];
+
+  // ─── CHLORINE ───────────────────────────────────────────────
+  let fcTarget = poolType === 'algae' ? 10 : (bather === 'high' ? 3 : 2);
+  if (weather === 'heat') fcTarget += 1;
+  if (weather === 'heavy-rain') fcTarget += 1;
+  if (weather === 'opening') fcTarget = 10;
+
+  const fcNeeded = Math.max(0, fcTarget - fc);
+
+  if (fc === 0 || fcNeeded > 1) {
+    if (poolType === 'algae' || weather === 'opening') {
+      // Shock: Cal-Hypo 65%
+      const calHypoPounds = (fcNeeded * k * 10000) / (10000 * 0.065 * 0.00834) / 10000;
+      const calHypoActual = Math.round((fcNeeded / 7) * k * 10) / 10;
+      results.push({
+        type: 'add',
+        chem: 'CAL-HYPO 65%',
+        dose: `${calHypoActual} lbs`,
+        note: `Shock treatment. Target ${fcTarget} ppm FC. Add directly to water with pump running. Pre-dissolve in bucket first.`
+      });
+      warnings.push('SHOCK TREATMENT: Do not swim until FC drops below 5 ppm.');
+    } else {
+      // Trichlor tabs
+      const tabs = Math.ceil(fcNeeded * k * 0.5);
+      results.push({
+        type: 'add',
+        chem: 'TRICHLOR TABS',
+        dose: tabs === 0 ? '1 tab' : `${tabs} tab${tabs !== 1 ? 's' : ''}`,
+        note: `Place in floater or skimmer basket. Each 3" tab ≈ raises 1–2 ppm FC per 10k gal over 5–7 days. Current: ${fc} ppm → target ${fcTarget} ppm.`
+      });
+    }
+  } else {
+    results.push({
+      type: 'ok',
+      chem: 'CHLORINE',
+      dose: 'OK',
+      note: `FC at ${fc} ppm. Within range.`
+    });
+  }
+
+  // ─── pH ─────────────────────────────────────────────────────
+  if (ph > 0) {
+    if (ph > 7.6) {
+      const phDrop = ph - 7.4;
+      const acidOz = Math.round(phDrop * 8 * k * 10) / 10;
+      results.push({
+        type: 'add',
+        chem: 'MURIATIC ACID',
+        dose: `${acidOz} oz`,
+        note: `pH at ${ph}. Add to deep end with pump running. Wait 2 hours before retesting. Never add more than 16 oz at once.`
+      });
+      if (acidOz > 16) warnings.push('Large pH correction: split into multiple doses 2 hours apart.');
+    } else if (ph < 7.2) {
+      const phRaise = 7.4 - ph;
+      const sodaAshOz = Math.round(phRaise * 6 * k * 10) / 10;
+      results.push({
+        type: 'add',
+        chem: 'PH UP (SODA ASH)',
+        dose: `${sodaAshOz} oz`,
+        note: `pH at ${ph}. Pre-dissolve in bucket, broadcast around pool. Retest in 4 hours.`
+      });
+    } else {
+      results.push({ type: 'ok', chem: 'pH', dose: 'OK', note: `pH at ${ph}. No adjustment needed.` });
+    }
+  }
+
+  // ─── ALKALINITY ─────────────────────────────────────────────
+  if (alk > 0) {
+    if (alk < 80) {
+      const alkNeeded = 80 - alk;
+      const bicarb = Math.round((alkNeeded / 10) * 1.5 * k * 10) / 10;
+      results.push({
+        type: 'add',
+        chem: 'SODIUM BICARB',
+        dose: `${bicarb} lbs`,
+        note: `Alkalinity at ${alk} ppm. Raises alk ~10 ppm per 1.5 lbs/10k gal. Broadcast around pool. Do pH first.`
+      });
+    } else if (alk > 120) {
+      results.push({
+        type: 'reduce',
+        chem: 'ALKALINITY HIGH',
+        dose: `AERATE`,
+        note: `Alk at ${alk} ppm. Lower pH with muriatic acid then aerate to raise pH without raising alk. Or partial drain/refill.`
+      });
+    } else {
+      results.push({ type: 'ok', chem: 'ALKALINITY', dose: 'OK', note: `Alk at ${alk} ppm.` });
+    }
+  }
+
+  // ─── CALCIUM ────────────────────────────────────────────────
+  if (calc > 0) {
+    if (calc < 200) {
+      const caNeeded = 200 - calc;
+      const calChloride = Math.round((caNeeded / 7) * k * 10) / 10;
+      results.push({
+        type: 'add',
+        chem: 'CALCIUM CHLORIDE',
+        dose: `${calChloride} lbs`,
+        note: `Calcium at ${calc} ppm. Pre-dissolve in water before adding. Raises hardness ~7 ppm per lb/10k gal.`
+      });
+    } else if (calc > 400) {
+      results.push({
+        type: 'reduce',
+        chem: 'CALCIUM HIGH',
+        dose: 'PARTIAL DRAIN',
+        note: `Calcium at ${calc} ppm. Partial drain/refill with fresh water is the only real fix. Scale risk is real — check heater and returns.`
+      });
+    } else {
+      results.push({ type: 'ok', chem: 'CALCIUM', dose: 'OK', note: `Calcium at ${calc} ppm.` });
+    }
+  }
+
+  // ─── CYA ────────────────────────────────────────────────────
+  if (cya > 0) {
+    const cyaTarget = poolType === 'saltwater' ? 75 : 40;
+    if (cya < 30) {
+      const cyaAdd = Math.round((cyaTarget - cya) / 10 * k * 10) / 10;
+      results.push({
+        type: 'add',
+        chem: 'STABILIZER (CYA)',
+        dose: `${cyaAdd} lbs`,
+        note: `CYA at ${cya} ppm. Add to skimmer with pump running. Takes 48–72 hours to fully register. Don't backwash for a week.`
+      });
+    } else if (cya > 80) {
+      results.push({
+        type: 'reduce',
+        chem: 'CYA TOO HIGH',
+        dose: 'PARTIAL DRAIN',
+        note: `CYA at ${cya} ppm. Over 80 ppm causes chlorine lock — FC becomes ineffective. Partial drain/refill is the only fix. No chemical lowers CYA.`
+      });
+      warnings.push('CYA over 80 ppm: chlorine is significantly less effective. Drain 25–30% and refill.');
+    } else {
+      results.push({ type: 'ok', chem: 'STABILIZER', dose: 'OK', note: `CYA at ${cya} ppm.` });
+    }
+  }
+
+  // ─── DE FILTER NOTE ─────────────────────────────────────────
+  if (filter === 'de') {
+    results.push({
+      type: 'ok',
+      chem: 'DE FILTER',
+      dose: 'CHECK CHARGE',
+      note: `After each backwash: recharge with fresh DE. Typical charge: 1 lb DE per 10 sq ft of filter area. Check manufacturer spec.`
+    });
+  }
+
+  // ─── WEATHER NOTES ──────────────────────────────────────────
+  if (weather === 'heavy-rain') {
+    warnings.push('After heavy rain: retest everything. Rain dilutes chems and drops pH. Run pump 24 hrs.');
+  }
+  if (weather === 'heat') {
+    warnings.push('Heat wave: UV destroys chlorine fast. Check every 48 hours minimum. Consider bumping FC target.');
+  }
+
+  // ─── RENDER ─────────────────────────────────────────────────
+  const warningEl = document.getElementById('warning-banner');
+  if (warnings.length > 0) {
+    warningEl.innerHTML = '⚠ ' + warnings.join('<br>⚠ ');
+    warningEl.classList.add('visible');
+  } else {
+    warningEl.classList.remove('visible');
+  }
+
+  const resultsEl = document.getElementById('results');
+  resultsEl.innerHTML = `
+    <div class="section-label" style="padding:20px 0 14px;">Treatment Plan</div>
+    ${results.map(r => `
+      <div class="result-item ${r.type}">
+        <div class="result-chem">${r.chem}</div>
+        <div class="result-dose ${r.dose === 'OK' ? 'ok-text' : r.type === 'reduce' ? 'warn-text' : ''}">${r.dose}</div>
+        <div class="result-note">${r.note}</div>
+      </div>
+    `).join('')}
+    <div style="font-size:10px;color:var(--dim);margin-top:12px;line-height:1.6;">
+      Pool: ${poolVolume.toLocaleString()} gallons · ${new Date().toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'})}
+    </div>
+  `;
+  resultsEl.classList.add('visible');
+  resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+</script>
+</body>
+</html>
